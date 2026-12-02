@@ -129,6 +129,27 @@ textarea.inp{min-height:150px;resize:vertical}
 .search .inp{border-radius:999px;padding-left:48px}
 .profile{display:flex;gap:28px;align-items:center;background:#FFF;border:1px solid var(--line);border-radius:18px;padding:24px 28px;flex-wrap:wrap}
 .profile .big{width:120px;height:120px;border-radius:50%;background:var(--tint);display:flex;align-items:center;justify-content:center;color:#304255}
+.chatw{display:grid;grid-template-columns:320px 1fr;min-height:460px}
+.clist{border-right:1px solid var(--line);display:flex;flex-direction:column}
+.conv{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.conv.on{background:var(--tint)}
+.cth{display:flex;flex-direction:column;min-width:0}
+.cth .ch{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-height:380px;min-height:300px}
+.bub{max-width:75%;padding:10px 14px;border-radius:14px;background:#EEF3FC;border:1px solid var(--line);align-self:flex-start}
+.bub.me{align-self:flex-end;background:var(--brand);color:#FFF;border-color:var(--brand)}
+.bub small{display:block;opacity:.8;font-size:12px;margin-top:4px}
+.cf{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.cf .inp{flex:1;min-height:44px;border-radius:999px;padding:0 16px;border:1px solid var(--line)}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:24px;text-align:center}
+.pick{padding:12px 16px;border-bottom:1px solid var(--line);background:#F6F9FF}
+.drop{position:relative;cursor:pointer}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop:focus-within{outline:3px solid var(--brand-2);outline-offset:2px}
+.drop .prev{max-height:160px;max-width:100%;border-radius:10px}
+.drop .rm{position:relative;z-index:2}
+.cth .ch .btxt{display:none}
+@media (max-width:760px){.cth .ch .btxt{display:inline-flex;align-items:center}.chatw{grid-template-columns:1fr}.chatw .clist.hide,.chatw .cth.hide{display:none}.clist{border-right:0}}
 footer{border-top:1px solid var(--line);padding:24px 16px;max-width:1040px;margin:0 auto;color:#1F2937}
 .mut{color:var(--muted)}
 @media (max-width:900px){.login{grid-template-columns:1fr}}
@@ -159,9 +180,16 @@ const doacoes=[
  {id:4,t:'Bicicleta',d:'Bicicleta em boas condições, com pequenos sinais de uso.',ic:'pedal_bike',c:'#3C4A5C',img:IMGS[3]},
  {id:5,t:'Livro de Matemática',d:'Livro de Matemática em bom estado de conservação, com conteúdo didático para auxiliar nos estudos e na aprendizagem.',ic:'calculate',c:'#8A3B2E',img:IMGS[4]},
  {id:6,t:'Sofá',d:'Sofá em boas condições',ic:'weekend',c:'#4B6B3A',img:IMGS[5]}];
-const st={fCat:'Todos',fCity:'',sort:'Relevância',q:'',drawer:false,modal:null,toast:null,
+const st={pdImg:null,pdImgErr:null,fCat:'Todos',fCity:'',sort:'Relevância',q:'',drawer:false,modal:null,toast:null,
  cad:{tipo:'pessoal',vals:{},err:{},banner:null},cp:{vals:{},err:{},banner:null},pd:{vals:{},err:{},banner:null},
- helped:{}};
+ helped:{},
+ chat:{open:null,picker:false,threads:[{name:'Maria Exemplo',msgs:[{me:false,txt:'Oi! Vi o seu pedido da cadeira.',t:'10:02'},{me:true,txt:'Oi, Maria! Ainda está disponível?',t:'10:05'},{me:false,txt:'Combinado, me passa seu endereço que eu envio',t:'10:08'}]}]}};
+const CONTACTS=['Maria Exemplo','Lar Esperança','Abrigo Central','Casa Esperança','Doador Demo'];
+const SKEY='doalink-demo-'+(FIXED?'depois':'antes');
+function save(){try{localStorage.setItem(SKEY,JSON.stringify({th:st.chat.threads,mine:doacoes.filter(d=>d.mine)}));}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(!s)return;if(s.th)st.chat.threads=s.th;(s.mine||[]).reverse().forEach(d=>doacoes.unshift(d));}catch(e){}}
+load();
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ms=n=>`<span class="ms" aria-hidden="true">${n}</span>`;
@@ -284,7 +312,7 @@ const resHTML=l=>l.length?l.map(d=>`<article class="don"><div class="ph" style="
 function pgPostar(){
  const s=st.pd,v=s.vals,e=s.err;const ban=s.banner?`<div class="banner ok" role="status">${esc(s.banner)}</div>`:'';
  return shell('postar',`<section class="panel"><form class="bd" id="f-pd" novalidate>${ban}<div><b>Postar uma Doação</b><p class="mut" style="margin:6px 0 0">Compartilhe o que você não usa mais com quem precisa. Pequenos gestos mudam o dia de alguém.</p></div>
- <div class="fld"><span class="lb">Foto do Produto</span><div class="drop">${ms('add_a_photo')}<span>Clique para adicionar uma imagem</span><small class="mut">JPEG, PNG ATÉ 5MB</small></div></div>
+ <div class="fld"><span class="lb">Foto do Produto</span><div class="drop">${st.pdImg?`<img class="prev" src="${st.pdImg}" alt="Pré-visualização da foto escolhida"><button class="btn out rm" type="button" data-rmimg>${ms('delete')}Remover foto</button>`:`${ms('add_a_photo')}<span>Clique para adicionar uma imagem</span><small class="mut">JPEG, PNG ATÉ 5MB</small>`}<input type="file" id="foto" accept="image/jpeg,image/png" aria-label="Foto do produto"${st.pdImg?' style="height:60%;bottom:auto"':''}></div>${st.pdImgErr?`<p class="err" role="alert">${esc(st.pdImgErr)}</p>`:''}</div>
  ${field({id:'t',label:'O que você está doando?',icon:'inventory',ph:'Ex: Tênis Esportivo Tam 40',val:v.t,err:e.t})}
  <div class="two">${field({id:'cond',label:'Condição do Produto',icon:'manage_search',opts:[['','Selecione o estado'],['Novo','Novo'],['Usado - bom estado','Usado - bom estado'],['Usado - precisa de reparo','Usado - precisa de reparo']],val:v.cond,err:e.cond})}${field({id:'tel',label:'Telefone de Contato',icon:'call',ph:'(31) 99999-9999',val:v.tel,err:e.tel,im:'tel'})}</div>
  ${field({id:'desc',label:'Descrição Detalhada',icon:'description',area:true,ph:'Conte um pouco mais sobre o item, motivo da doação ou local de retirada...',val:v.desc,err:e.desc})}
@@ -293,13 +321,48 @@ function pgPostar(){
 function subPd(f){
  const v=rd(f),e={},s=st.pd;if(!v.t)e.t='Obrigatório: informe o item';if(!v.cond)e.cond='Obrigatório: escolha a condição';if(!v.tel)e.tel='Obrigatório: informe o telefone';
  s.vals=v;s.err=e;if(Object.keys(e).length){s.banner=null;render();focusBad();return;}
- doacoes.unshift({id:doacoes.length+1,t:v.t,d:v.desc||'Sem descrição.',ic:'inventory_2',c:'#5A6B7C'});s.vals={};s.err={};s.banner='Doação publicada.';render();
+ doacoes.unshift({id:Date.now(),t:v.t,d:v.desc||'Sem descrição.',ic:'inventory_2',c:'#5A6B7C',img:st.pdImg||null,mine:true});st.pdImg=null;st.pdImgErr=null;save();s.vals={};s.err={};s.banner='Doação publicada. Veja em Doações e em Meu Perfil.';render();window.scrollTo(0,0);
+}
+function thHTML(th){
+ if(!th)return `<div class="empty">${ms('chat')}<span>Selecione uma conversa ou inicie uma nova.</span></div>`;
+ return `<div class="ch"><button class="btxt" type="button" data-back aria-label="Voltar às conversas">${ms('arrow_back')}</button><span class="avatar">${ms('person')}</span><b>${esc(th.name)}</b></div><div class="msgs" id="msgs" aria-live="polite">${msgsHTML(th)}</div><form class="cf" id="f-chat"><input class="inp" id="cmsg" autocomplete="off" placeholder="Escreva uma mensagem" aria-label="Mensagem"><button class="btn" type="submit">${ms('send')}Enviar</button></form><p class="hint" style="padding:0 16px 10px">Respostas automáticas simuladas, apenas para demonstração.</p>`;
+}
+function msgsHTML(th){return th.msgs.map(m=>`<div class="bub${m.me?' me':''}">${esc(m.txt)}<small>${m.t}</small></div>`).join('')+(th.typing?`<div class="bub"><i>digitando...</i></div>`:'');}
+function listHTML(){
+ const c=st.chat;
+ return (c.picker?`<div class="pick"><b style="display:block;margin-bottom:8px">Iniciar conversa com:</b><div style="display:flex;flex-wrap:wrap;gap:8px">${CONTACTS.map(n=>`<button class="chip" type="button" data-pick="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`:'')+
+ c.threads.map((th,i)=>{const l=th.msgs[th.msgs.length-1];return `<button class="conv${c.open===i?' on':''}" type="button" data-th="${i}"><span class="avatar">${ms('person')}</span><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between"><span>${esc(th.name)}</span><span class="mut">${l?l.t:''}</span></div><span class="mut" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l?(l.me?'Você: ':'')+esc(l.txt):'Nova conversa'}</span></div></button>`;}).join('');
 }
 function pgMensagens(){
- return shell('mensagens',`<h1>Mensagens</h1><p class="lead">Converse com outros membros sobre as doações.</p><section class="panel" style="max-width:none"><div class="hd" style="justify-content:space-between;align-items:center;padding:14px 20px"><b>Conversas</b><button class="btn out" type="button" style="border-radius:999px">${ms('person_add')}Nova conversa</button></div><div class="conv"><span class="avatar">${ms('person')}</span><div style="flex:1"><div style="display:flex;justify-content:space-between"><span>Maria Exemplo</span><span class="mut">10/11</span></div><span class="mut">Combinado, me passa seu endereço que eu envio</span></div></div><div style="min-height:240px"></div></section>`);
+ const c=st.chat,th=c.threads[c.open];
+ return shell('mensagens',`<h1>Mensagens</h1><p class="lead">Converse com outros membros sobre as doações.</p><section class="panel" style="max-width:none"><div class="hd" style="justify-content:space-between;align-items:center;padding:14px 20px"><b>Conversas</b><button class="btn out" type="button" data-newc style="border-radius:999px">${ms('person_add')}Nova conversa</button></div><div class="chatw"><div class="clist${th?' hide':''}" id="clist">${listHTML()}</div><div class="cth${th?'':' hide'}" id="cth">${thHTML(th)}</div></div></section>`);
+}
+function openThread(name){
+ const c=st.chat;let i=c.threads.findIndex(x=>x.name===name);
+ if(i<0){c.threads.unshift({name,msgs:[]});i=0;}
+ c.open=i;c.picker=false;save();
+}
+const REPLIES=[[/endere|rua|onde/i,'Fica no centro de Divinópolis. Posso te mandar a localização pelo WhatsApp.'],[/hor|quando|dia/i,'Consigo amanhã à tarde, depois das 14h. Serve para você?'],[/foto|imagem/i,'Claro! Te envio mais fotos hoje à noite.'],[/obrig|valeu/i,'Eu que agradeço! Qualquer coisa é só chamar.']];
+const FALL=['Combinado! Pode ser.','Entendi. Vou verificar e te aviso.','Perfeito, obrigado por ajudar!'];
+let fi=0;
+function sendMsg(f){
+ const inp=f.querySelector('#cmsg'),txt=inp.value.trim();if(!txt)return;
+ const c=st.chat,th=c.threads[c.open];th.msgs.push({me:true,txt,t:hhmm()});inp.value='';th.typing=true;save();paint();inp.focus();
+ const r=REPLIES.find(x=>x[0].test(txt));const ans=r?r[1]:FALL[fi++%FALL.length];
+ setTimeout(()=>{th.typing=false;th.msgs.push({me:false,txt:ans,t:hhmm()});save();if(location.hash==='#mensagens'&&st.chat.threads[st.chat.open]===th)paint();},1100);
+}
+function paint(){const m=$('#msgs');if(!m){render();return;}const th=st.chat.threads[st.chat.open];m.innerHTML=msgsHTML(th);m.scrollTop=m.scrollHeight;$('#clist').innerHTML=listHTML();}
+function fotoSel(inp){
+ const f=inp.files&&inp.files[0];if(!f)return;
+ const fm=inp.closest('form');if(fm)st.pd.vals=rd(fm);
+ if(!/^image\/(jpeg|png)$/.test(f.type)){st.pdImg=null;st.pdImgErr='Arquivo inválido: use imagem JPEG ou PNG.';render();return;}
+ if(f.size>5*1024*1024){st.pdImg=null;st.pdImgErr='Arquivo muito grande: o limite é 5 MB.';render();return;}
+ const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);st.pdImg=c.toDataURL('image/jpeg',.82);st.pdImgErr=null;URL.revokeObjectURL(url);render();};
+ im.onerror=()=>{st.pdImg=null;st.pdImgErr='Não foi possível ler a imagem.';render();};im.src=url;
 }
 function pgPerfil(){
- return shell('perfil',`<section class="profile"><div class="big">${ms('person')}</div><div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:18px;font-weight:500">Usuário Demo</b><span class="loc">${ms('location_on')}Divinópolis</span><span class="loc">${ms('mail')}demo@doalink.exemplo</span><a class="btn" href="#perfil" style="align-self:flex-start">${ms('edit')}Editar perfil</a></div></section><h1 style="margin:28px 0 12px">Minhas Doações</h1><div class="grid g3">${doacoes.slice(0,2).map(d=>`<article class="don"><div class="ph" style="background:${d.c}">${d.img?`<img src="${d.img}" alt="${esc(d.t)}">`:ms(d.ic)}<span class="pill disp">Status: Ativo</span></div><div class="body"><b style="font-weight:500">${esc(d.t)}</b><span class="mut">${esc(d.d)}</span><div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:8px"><span aria-label="Editar">${ms('edit')}</span><span aria-label="Excluir">${ms('delete')}</span></div></div></article>`).join('')}</div>`);
+ return shell('perfil',`<section class="profile"><div class="big">${ms('person')}</div><div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:18px;font-weight:500">Usuário Demo</b><span class="loc">${ms('location_on')}Divinópolis</span><span class="loc">${ms('mail')}demo@doalink.exemplo</span><a class="btn" href="#perfil" style="align-self:flex-start">${ms('edit')}Editar perfil</a></div></section><h1 style="margin:28px 0 12px">Minhas Doações</h1><div class="grid g3">${[...doacoes.filter(d=>d.mine),...doacoes.filter(d=>!d.mine).slice(0,2)].map(d=>`<article class="don"><div class="ph" style="background:${d.c}">${d.img?`<img src="${d.img}" alt="${esc(d.t)}">`:ms(d.ic)}<span class="pill disp">Status: Ativo</span></div><div class="body"><b style="font-weight:500">${esc(d.t)}</b><span class="mut">${esc(d.d)}</span><div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:8px"><span aria-label="Editar">${ms('edit')}</span>${d.mine?`<button class="btxt" type="button" data-del="${d.id}" aria-label="Excluir ${esc(d.t)}" style="min-height:24px;padding:0">${ms('delete')}</button>`:`<span aria-label="Excluir">${ms('delete')}</span>`}</div></div></article>`).join('')}</div>`);
 }
 function pgSobre(){return shell('sobre',`<h1>Sobre o Site</h1><p class="lead">O DoaLink conecta doadores e pessoas ou instituições com necessidade. Sem taxa, sem comissão e sem transação financeira: apenas pessoas se encontrando.</p><div class="how"><div class="card"><b style="font-weight:500">Nenhuma taxa</b><span>Publicar e ajudar é gratuito.</span></div><div class="card"><b style="font-weight:500">Contato direto</b><span>A entrega é combinada pelo chat entre as duas partes.</span></div><div class="card"><b style="font-weight:500">Economia circular</b><span>Itens em bom estado ganham nova vida em vez de serem descartados.</span></div></div>`);}
 
@@ -312,8 +375,9 @@ function render(){
 function toast(m){st.toast=m;render();setTimeout(()=>{st.toast=null;render();},2600);}
 const app=$('#app');
 app.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
- if(f.id==='f-ent')location.hash='doacoes';else if(f.id==='f-cad')subCad(f);else if(f.id==='f-cp')subCp(f);else if(f.id==='f-pd')subPd(f);});
+ if(f.id==='f-ent')location.hash='doacoes';else if(f.id==='f-cad')subCad(f);else if(f.id==='f-cp')subCp(f);else if(f.id==='f-pd')subPd(f);else if(f.id==='f-chat')sendMsg(f);});
 app.addEventListener('change',ev=>{const t=ev.target;
+ if(t.id==='foto'){fotoSel(t);return;}
  if(t.name==='tipo'){st.cad.tipo=t.value;st.cad.vals={};st.cad.err={};st.cad.banner=null;render();}
  else if(t.id==='fcity'){st.fCity=t.value;$('#lista').innerHTML=lista();}
  else if(t.id==='sort'){st.sort=t.value;$('#lista').innerHTML=lista();}});
@@ -328,10 +392,17 @@ app.addEventListener('click',ev=>{
  else if(b.dataset.cat){st.fCat=b.dataset.cat;render();}
  else if(b.dataset.det){st.modal=+b.dataset.det;render();}
  else if(b.id==='m-x'||b.id==='m-f'){st.modal=null;render();}
- else if(b.id==='m-c'){st.modal=null;}
+ else if(b.id==='m-c'){const p=pedidos.find(x=>x.id===st.modal);if(p)openThread(p.quem);st.modal=null;}
+ else if(b.dataset.newc!==undefined){st.chat.picker=!st.chat.picker;paint();}
+ else if(b.dataset.pick){openThread(b.dataset.pick);render();}
+ else if(b.dataset.th){st.chat.open=+b.dataset.th;st.chat.picker=false;render();const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight;}
+ else if(b.dataset.back!==undefined){st.chat.open=null;render();}
+ else if(b.dataset.rmimg!==undefined){const fm=b.closest('form');if(fm)st.pd.vals=rd(fm);st.pdImg=null;render();}
+ else if(b.dataset.del){const i=doacoes.findIndex(d=>d.id==b.dataset.del);if(i>=0){doacoes.splice(i,1);save();render();toast('Doação excluída.');}}
  else if(b.dataset.sol){if(FIXED)toast('Solicitação enviada ao doador.');}
  else if(b.dataset.ajudar){const id=+b.dataset.ajudar;st.helped[id]=true;if(FIXED){const p=pedidos.find(x=>x.id===id);toast('Intenção de ajuda registrada. Obrigado!');}}
 });
+(function(){const b=document.createElement('button');b.type='button';b.textContent='Reiniciar demo';b.addEventListener('click',()=>{try{localStorage.removeItem(SKEY);}catch(e){}location.hash='entrar';location.reload();});$('#hide-strip').before(b);})();
 $('#hide-strip').addEventListener('click',()=>{$('#strip').hidden=true;});
 window.addEventListener('hashchange',()=>{st.drawer=false;st.modal=null;window.scrollTo(0,0);render();});
 render();
